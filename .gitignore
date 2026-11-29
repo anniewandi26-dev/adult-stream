@@ -1,0 +1,6 @@
+*.ps1
+_*.ps1
+_*.json
+Open-Adult-Stream.bat
+start-server.ps1
+portable-git/
