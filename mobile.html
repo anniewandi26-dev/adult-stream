@@ -426,34 +426,104 @@
         });
       }
 
+      function withTimeout(ms) {
+        const ctrl = new AbortController();
+        const timer = setTimeout(function () { ctrl.abort(); }, ms);
+        return { signal: ctrl.signal, clear: function () { clearTimeout(timer); } };
+      }
+
+      async function fetchCountry() {
+        const sources = [
+          async function () {
+            const t = withTimeout(3500);
+            try {
+              const res = await fetch("https://get.geojs.io/v1/ip/country.json", { signal: t.signal, cache: "no-store" });
+              const body = await res.json();
+              return (body.country || "").toUpperCase();
+            } finally { t.clear(); }
+          },
+          async function () {
+            const t = withTimeout(3500);
+            try {
+              const res = await fetch("https://ipapi.co/json/", { signal: t.signal, cache: "no-store" });
+              const body = await res.json();
+              return (body.country_code || body.country || "").toUpperCase();
+            } finally { t.clear(); }
+          },
+          async function () {
+            const t = withTimeout(3500);
+            try {
+              const res = await fetch("https://cloudflare.com/cdn-cgi/trace", { signal: t.signal, cache: "no-store" });
+              const text = await res.text();
+              const m = text.match(/(?:^|\n)loc=([A-Z]{2})(?:\n|$)/);
+              return m ? m[1].toUpperCase() : "";
+            } finally { t.clear(); }
+          }
+        ];
+        for (let i = 0; i < sources.length; i += 1) {
+          try {
+            const code = await sources[i]();
+            if (code && /^[A-Z]{2}$/.test(code)) return code;
+          } catch (e) { /* try next */ }
+        }
+        return "";
+      }
+
+      function mapCountry(code) {
+        if (!code) return "";
+        const mapped = I18N.countryLang[code];
+        if (mapped && I18N.ui[mapped]) return mapped;
+        return "";
+      }
+
       async function detectLang() {
+        // One-time refresh so old wrong cache (e.g. forced 中文) does not block IP detection.
+        if (localStorage.getItem("adultstream.langV") !== "4") {
+          localStorage.removeItem("adultstream.lang");
+          localStorage.removeItem("adultstream.langLock");
+          localStorage.setItem("adultstream.langV", "4");
+        }
+
+        const params = new URLSearchParams(location.search);
+        if (params.get("resetlang") === "1") {
+          localStorage.removeItem("adultstream.lang");
+          localStorage.removeItem("adultstream.langLock");
+        }
+
+        const forced = params.get("lang");
+        if (forced && I18N.ui[forced]) {
+          setLang(forced, true);
+          return;
+        }
+
         const saved = localStorage.getItem("adultstream.lang");
         const locked = localStorage.getItem("adultstream.langLock") === "1";
         if (locked && saved && I18N.ui[saved]) {
           setLang(saved, false);
           return;
         }
+
         let next = "en";
-        try {
-          const response = await fetch("https://get.geojs.io/v1/ip/country.json", { signal: AbortSignal.timeout(1800) });
-          const body = await response.json();
-          const mapped = I18N.countryLang[(body.country || "").toUpperCase()];
-          if (mapped && I18N.ui[mapped]) next = mapped;
-        } catch (e) {
+        const country = await fetchCountry();
+        const byIp = mapCountry(country);
+        if (byIp) {
+          next = byIp;
+        } else {
+          // IP failed: use browser language only as last resort
           const nav = (navigator.language || "en").toLowerCase();
-          if (nav.indexOf("zh-tw") === 0 || nav.indexOf("zh-hk") === 0) next = "zh-Hant";
+          if (nav.indexOf("zh-tw") === 0 || nav.indexOf("zh-hk") === 0 || nav.indexOf("zh-mo") === 0) next = "zh-Hant";
           else if (nav.indexOf("zh") === 0) next = "zh";
           else {
             const short = nav.slice(0, 2);
             const hit = (I18N.languages || []).find(function (item) {
-              return item.id === short || item.id.indexOf(short) === 0 || (item.html || "").indexOf(short) === 0;
+              return item.id === short || (item.html || "").toLowerCase().indexOf(short) === 0;
             });
             if (hit && I18N.ui[hit.id]) next = hit.id;
           }
         }
-        if (!localStorage.getItem("adultstream.langLock")) {
-          localStorage.setItem("adultstream.lang", next);
-        }
+
+        localStorage.setItem("adultstream.lang", next);
+        localStorage.setItem("adultstream.langCountry", country || "");
         setLang(next, false);
       }
 
