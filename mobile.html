@@ -127,15 +127,22 @@
       background: rgba(225,29,72,.16);
       color: #fff;
     }
-    .stage { position: absolute; inset: 0; background: #0a0b10; }
+    .stage {
+      position: absolute;
+      inset: 0;
+      background: #0a0b10;
+      contain: layout paint size;
+      transform: translateZ(0);
+    }
     .slide {
       position: absolute;
       inset: 0;
       opacity: 0;
-      transition: opacity .45s ease;
+      transition: opacity .28s linear;
       background: #111 center top / cover no-repeat;
-      filter: none;
-      image-rendering: auto;
+      will-change: opacity;
+      transform: translateZ(0);
+      pointer-events: none;
     }
     .slide.active { opacity: 1; }
     .slide::after {
@@ -207,9 +214,7 @@
       padding: 18px 16px 16px;
       border-radius: 20px;
       border: 1px solid rgba(255,255,255,.18);
-      background: rgba(18, 21, 29, 0.42);
-      backdrop-filter: blur(10px);
-      -webkit-backdrop-filter: blur(10px);
+      background: rgba(18, 21, 29, 0.48);
       text-align: center;
       box-shadow: 0 12px 36px rgba(0,0,0,.28);
       pointer-events: auto;
@@ -310,11 +315,9 @@
   </div>
 
   <script src="i18n-data.js"></script>
-  <script src="slides-data.js"></script>
   <script>
     (function () {
       const I18N = window.ADULT_STREAM_I18N || { languages: [], countryLang: {}, ui: {} };
-      const slides = Array.isArray(window.ADULT_STREAM_SLIDES) ? window.ADULT_STREAM_SLIDES : [];
       const stage = document.getElementById("stage");
       const dots = document.getElementById("dots");
       const titleEl = document.getElementById("slideTitle");
@@ -328,8 +331,13 @@
       const safariGate = document.getElementById("safariGate");
 
       let lang = "en";
+      let slides = [];
       let index = 0;
       let timer = null;
+      let langMenuReady = false;
+      let front = null;
+      let back = null;
+      let switching = false;
 
       function pack() {
         return I18N.ui[lang] || I18N.ui.en || {};
@@ -355,20 +363,28 @@
           node.textContent = t(node.getAttribute("data-i18n"));
         });
         liveBadge.textContent = t("nowPlaying");
-        safariLead.textContent = t("safariLead");
+        if (safariLead) safariLead.textContent = t("safariLead");
         safariNote.textContent = t("safariNote");
         safariBtn.textContent = t("safariOpen");
         langBtn.textContent = meta().label || t("translate");
         langMenu.setAttribute("aria-label", t("chooseLang"));
-        document.title = "Adult Stream";
         if (slides[index]) {
-          titleEl.textContent = slides[index].title || "Adult Stream";
           subEl.textContent = [slides[index].creator, slides[index].duration].filter(Boolean).join(" · ");
         }
       }
 
+      function markLangSelected() {
+        langMenu.querySelectorAll("button[data-lang]").forEach(function (btn) {
+          btn.setAttribute("aria-selected", btn.dataset.lang === lang ? "true" : "false");
+        });
+      }
+
       function buildLangMenu() {
-        langMenu.innerHTML = "";
+        if (langMenuReady) {
+          markLangSelected();
+          return;
+        }
+        const frag = document.createDocumentFragment();
         (I18N.languages || []).forEach(function (item) {
           const li = document.createElement("li");
           const btn = document.createElement("button");
@@ -376,17 +392,20 @@
           btn.setAttribute("role", "option");
           btn.dataset.lang = item.id;
           btn.textContent = item.label;
-          btn.setAttribute("aria-selected", item.id === lang ? "true" : "false");
           btn.addEventListener("click", function () {
             setLang(item.id, true);
             closeLangMenu();
           });
           li.appendChild(btn);
-          langMenu.appendChild(li);
+          frag.appendChild(li);
         });
+        langMenu.appendChild(frag);
+        langMenuReady = true;
+        markLangSelected();
       }
 
       function openLangMenu() {
+        buildLangMenu();
         langMenu.hidden = false;
         langBtn.setAttribute("aria-expanded", "true");
       }
@@ -403,7 +422,7 @@
         if (manual) localStorage.setItem("adultstream.langLock", "1");
         applyDir();
         applyText();
-        buildLangMenu();
+        markLangSelected();
       }
 
       function safariHref() {
@@ -423,8 +442,7 @@
 
       function setupSafari() {
         safariBtn.href = safariHref();
-        const hide = isIOS() && isSafari();
-        safariGate.hidden = !!hide;
+        safariGate.hidden = !!(isIOS() && isSafari());
         safariBtn.addEventListener("click", function (e) {
           if (String(safariBtn.href).indexOf("x-safari-") === 0) return;
           e.preventDefault();
@@ -438,62 +456,81 @@
         return { signal: ctrl.signal, clear: function () { clearTimeout(timer); } };
       }
 
-      async function fetchCountry() {
-        const sources = [
-          async function () {
-            const t = withTimeout(3500);
-            try {
-              const res = await fetch("https://get.geojs.io/v1/ip/country.json", { signal: t.signal, cache: "no-store" });
-              const body = await res.json();
-              return (body.country || "").toUpperCase();
-            } finally { t.clear(); }
+      function fetchCountry() {
+        const cached = sessionStorage.getItem("adultstream.country");
+        if (cached && /^[A-Z]{2}$/.test(cached)) {
+          return Promise.resolve(cached);
+        }
+
+        const jobs = [
+          function () {
+            const t = withTimeout(1200);
+            return fetch("https://get.geojs.io/v1/ip/country.json", { signal: t.signal, cache: "force-cache" })
+              .then(function (res) { return res.json(); })
+              .then(function (body) { return (body.country || "").toUpperCase(); })
+              .finally(function () { t.clear(); });
           },
-          async function () {
-            const t = withTimeout(3500);
-            try {
-              const res = await fetch("https://ipapi.co/json/", { signal: t.signal, cache: "no-store" });
-              const body = await res.json();
-              return (body.country_code || body.country || "").toUpperCase();
-            } finally { t.clear(); }
-          },
-          async function () {
-            const t = withTimeout(3500);
-            try {
-              const res = await fetch("https://cloudflare.com/cdn-cgi/trace", { signal: t.signal, cache: "no-store" });
-              const text = await res.text();
-              const m = text.match(/(?:^|\n)loc=([A-Z]{2})(?:\n|$)/);
-              return m ? m[1].toUpperCase() : "";
-            } finally { t.clear(); }
+          function () {
+            const t = withTimeout(1200);
+            return fetch("https://cloudflare.com/cdn-cgi/trace", { signal: t.signal, cache: "force-cache" })
+              .then(function (res) { return res.text(); })
+              .then(function (text) {
+                const m = text.match(/(?:^|\n)loc=([A-Z]{2})(?:\n|$)/);
+                return m ? m[1].toUpperCase() : "";
+              })
+              .finally(function () { t.clear(); });
           }
         ];
-        for (let i = 0; i < sources.length; i += 1) {
-          try {
-            const code = await sources[i]();
-            if (code && /^[A-Z]{2}$/.test(code)) return code;
-          } catch (e) { /* try next */ }
-        }
-        return "";
+
+        return new Promise(function (resolve) {
+          let pending = jobs.length;
+          let done = false;
+          function finish(code) {
+            if (done) return;
+            if (code && /^[A-Z]{2}$/.test(code)) {
+              done = true;
+              sessionStorage.setItem("adultstream.country", code);
+              resolve(code);
+              return;
+            }
+            pending -= 1;
+            if (pending <= 0) resolve("");
+          }
+          jobs.forEach(function (job) {
+            job().then(finish).catch(function () { finish(""); });
+          });
+        });
       }
 
       function mapCountry(code) {
         if (!code) return "";
         const mapped = I18N.countryLang[code];
-        if (mapped && I18N.ui[mapped]) return mapped;
-        return "";
+        return mapped && I18N.ui[mapped] ? mapped : "";
       }
 
-      async function detectLang() {
-        // One-time refresh so old wrong cache (e.g. forced 中文) does not block IP detection.
-        if (localStorage.getItem("adultstream.langV") !== "4") {
+      function browserLang() {
+        const nav = (navigator.language || "en").toLowerCase();
+        if (nav.indexOf("zh-tw") === 0 || nav.indexOf("zh-hk") === 0 || nav.indexOf("zh-mo") === 0) return "zh-Hant";
+        if (nav.indexOf("zh") === 0) return "zh";
+        const short = nav.slice(0, 2);
+        const hit = (I18N.languages || []).find(function (item) {
+          return item.id === short || (item.html || "").toLowerCase().indexOf(short) === 0;
+        });
+        return hit && I18N.ui[hit.id] ? hit.id : "en";
+      }
+
+      function detectLang() {
+        if (localStorage.getItem("adultstream.langV") !== "5") {
           localStorage.removeItem("adultstream.lang");
           localStorage.removeItem("adultstream.langLock");
-          localStorage.setItem("adultstream.langV", "4");
+          localStorage.setItem("adultstream.langV", "5");
         }
 
         const params = new URLSearchParams(location.search);
         if (params.get("resetlang") === "1") {
           localStorage.removeItem("adultstream.lang");
           localStorage.removeItem("adultstream.langLock");
+          sessionStorage.removeItem("adultstream.country");
         }
 
         const forced = params.get("lang");
@@ -509,61 +546,103 @@
           return;
         }
 
-        let next = "en";
-        const country = await fetchCountry();
-        const byIp = mapCountry(country);
-        if (byIp) {
-          next = byIp;
-        } else {
-          // IP failed: use browser language only as last resort
-          const nav = (navigator.language || "en").toLowerCase();
-          if (nav.indexOf("zh-tw") === 0 || nav.indexOf("zh-hk") === 0 || nav.indexOf("zh-mo") === 0) next = "zh-Hant";
-          else if (nav.indexOf("zh") === 0) next = "zh";
-          else {
-            const short = nav.slice(0, 2);
-            const hit = (I18N.languages || []).find(function (item) {
-              return item.id === short || (item.html || "").toLowerCase().indexOf(short) === 0;
-            });
-            if (hit && I18N.ui[hit.id]) next = hit.id;
-          }
-        }
+        // Paint UI immediately, then refine by IP in background.
+        setLang(saved && I18N.ui[saved] ? saved : browserLang(), false);
 
-        localStorage.setItem("adultstream.lang", next);
-        localStorage.setItem("adultstream.langCountry", country || "");
-        setLang(next, false);
+        fetchCountry().then(function (country) {
+          if (localStorage.getItem("adultstream.langLock") === "1") return;
+          const byIp = mapCountry(country);
+          if (!byIp) return;
+          localStorage.setItem("adultstream.lang", byIp);
+          localStorage.setItem("adultstream.langCountry", country || "");
+          setLang(byIp, false);
+        });
+      }
+
+      function setSlideImage(node, slide) {
+        if (!node || !slide) return;
+        if (node.dataset.src === slide.image) return;
+        node.dataset.src = slide.image;
+        node.style.backgroundImage = 'url("' + slide.image + '")';
+      }
+
+      function updateDots() {
+        const nodes = dots.children;
+        for (let i = 0; i < nodes.length; i += 1) {
+          nodes[i].classList.toggle("on", i === index);
+        }
       }
 
       function show(i) {
-        if (!slides.length) return;
-        index = ((i % slides.length) + slides.length) % slides.length;
-        stage.querySelectorAll(".slide").forEach(function (node, n) {
-          node.classList.toggle("active", n === index);
-        });
-        dots.querySelectorAll("span").forEach(function (node, n) {
-          node.classList.toggle("on", n === index);
-        });
+        if (!slides.length || !front || !back || switching) return;
+        const next = ((i % slides.length) + slides.length) % slides.length;
+        if (next === index && front.classList.contains("active")) {
+          updateDots();
+          return;
+        }
+
+        switching = true;
+        index = next;
         const cur = slides[index];
-        titleEl.textContent = cur.title || "Adult Stream";
-        subEl.textContent = [cur.creator, cur.duration].filter(Boolean).join(" · ");
+        setSlideImage(back, cur);
+        requestAnimationFrame(function () {
+          back.classList.add("active");
+          front.classList.remove("active");
+          const tmp = front;
+          front = back;
+          back = tmp;
+          subEl.textContent = [cur.creator, cur.duration].filter(Boolean).join(" · ");
+          updateDots();
+          // Preload following slide into the hidden layer after swap settles.
+          const preload = slides[(index + 1) % slides.length];
+          setTimeout(function () {
+            setSlideImage(back, preload);
+            switching = false;
+          }, 300);
+        });
       }
 
       function buildSlides() {
-        if (!slides.length) {
-          titleEl.textContent = "Adult Stream";
-          subEl.textContent = "";
-          return;
-        }
-        slides.forEach(function (slide, i) {
-          const el = document.createElement("div");
-          el.className = "slide" + (i === 0 ? " active" : "");
-          el.style.backgroundImage = 'url("' + slide.image + '")';
-          stage.appendChild(el);
+        slides = Array.isArray(window.ADULT_STREAM_SLIDES) ? window.ADULT_STREAM_SLIDES.slice(0, 6) : [];
+        stage.innerHTML = "";
+        dots.innerHTML = "";
+        if (!slides.length) return;
+
+        front = document.createElement("div");
+        back = document.createElement("div");
+        front.className = "slide active";
+        back.className = "slide";
+        stage.appendChild(back);
+        stage.appendChild(front);
+
+        for (let i = 0; i < slides.length; i += 1) {
           const dot = document.createElement("span");
           if (i === 0) dot.className = "on";
           dots.appendChild(dot);
-        });
-        show(0);
-        timer = setInterval(function () { show(index + 1); }, 2000);
+        }
+
+        setSlideImage(front, slides[0]);
+        setSlideImage(back, slides[1] || slides[0]);
+        index = 0;
+        subEl.textContent = [slides[0].creator, slides[0].duration].filter(Boolean).join(" · ");
+
+        if (timer) clearInterval(timer);
+        timer = setInterval(function () {
+          if (document.hidden) return;
+          show(index + 1);
+        }, 2000);
+      }
+
+      function loadSlidesAsync() {
+        if (Array.isArray(window.ADULT_STREAM_SLIDES) && window.ADULT_STREAM_SLIDES.length) {
+          buildSlides();
+          return;
+        }
+        const s = document.createElement("script");
+        s.src = "slides-data.js";
+        s.async = true;
+        s.onload = buildSlides;
+        document.head.appendChild(s);
       }
 
       langBtn.addEventListener("click", function () {
@@ -575,9 +654,8 @@
       });
 
       setupSafari();
-      buildSlides();
-      buildLangMenu();
       detectLang();
+      loadSlidesAsync();
     })();
   </script>
 </body>
