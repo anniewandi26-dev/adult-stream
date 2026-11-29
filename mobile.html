@@ -133,7 +133,9 @@
       inset: 0;
       opacity: 0;
       transition: opacity .45s ease;
-      background: #111 center/cover no-repeat;
+      background: #111 center top / cover no-repeat;
+      filter: none;
+      image-rendering: auto;
     }
     .slide.active { opacity: 1; }
     .slide::after {
@@ -141,8 +143,8 @@
       position: absolute;
       inset: 0;
       background:
-        linear-gradient(180deg, rgba(5,6,10,.08), rgba(5,6,10,.04) 42%, rgba(5,6,10,.55)),
-        linear-gradient(90deg, rgba(5,6,10,.18), transparent 62%);
+        linear-gradient(180deg, rgba(5,6,10,.02), transparent 28%, rgba(5,6,10,.28) 78%, rgba(5,6,10,.62)),
+        linear-gradient(90deg, rgba(5,6,10,.08), transparent 55%);
     }
     .meta {
       position: absolute;
@@ -193,44 +195,48 @@
       position: absolute;
       inset: 0;
       z-index: 10;
-      background: rgba(0,0,0,.28);
+      background: transparent;
       display: grid;
       place-items: center;
       padding: 20px;
+      pointer-events: none;
     }
     .veil[hidden] { display: none !important; }
     .safari-card {
-      width: min(100%, 380px);
-      padding: 28px 22px;
-      border-radius: 22px;
-      border: 1px solid var(--line);
-      background: var(--panel);
+      width: min(100%, 360px);
+      padding: 18px 16px 16px;
+      border-radius: 20px;
+      border: 1px solid rgba(255,255,255,.18);
+      background: rgba(18, 21, 29, 0.42);
+      backdrop-filter: blur(10px);
+      -webkit-backdrop-filter: blur(10px);
       text-align: center;
-      box-shadow: 0 20px 50px rgba(0,0,0,.45);
+      box-shadow: 0 12px 36px rgba(0,0,0,.28);
+      pointer-events: auto;
     }
-    .safari-card p {
-      margin: 0;
-      font-size: 18px;
-      line-height: 1.55;
+    .safari-card .lead {
+      display: none !important;
     }
     .safari-card .note {
-      margin-top: 14px;
-      color: var(--muted);
+      margin: 0;
+      color: rgba(247,248,251,.92);
       font-size: 14px;
       line-height: 1.55;
+      text-shadow: 0 1px 8px rgba(0,0,0,.45);
     }
     .safari-card .btn {
       display: flex;
       align-items: center;
       justify-content: center;
-      margin-top: 22px;
-      min-height: 52px;
+      margin-top: 14px;
+      min-height: 50px;
       border-radius: 999px;
-      background: var(--accent);
+      background: rgba(225, 29, 72, 0.88);
       color: #fff;
       text-decoration: none;
       font-weight: 700;
       font-size: 16px;
+      border: 1px solid rgba(255,255,255,.12);
     }
     .dock {
       position: absolute;
@@ -289,7 +295,7 @@
 
     <div class="veil" id="safariGate" role="dialog" aria-modal="true">
       <div class="safari-card">
-        <p id="safariLead">Open in Safari for a smoother experience and richer color.</p>
+        <p class="lead" id="safariLead" hidden>Open in Safari for a smoother experience and richer color.</p>
         <p class="note" id="safariNote">After opening in Safari, the site works normally and this message stays hidden.</p>
         <a class="btn" id="safariBtn" href="#">Open in Safari</a>
       </div>
