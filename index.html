@@ -615,23 +615,45 @@ window.ADULT_STREAM_VIDEO = "data:video/mp4;base64,AAAAHGZ0eXBtcDQyAAAAAWlzb21tc
       }
 
       function mountEntrySlides() {
-        var phones = document.querySelectorAll(".entry-phone");
-        if (!phones.length || !window.ADULT_STREAM_VIDEO) return;
-        phones.forEach(function (phone) {
-          var video = document.createElement("video");
-          video.className = "entry-video";
-          video.muted = true;
-          video.defaultMuted = true;
-          video.loop = true;
-          video.autoplay = true;
-          video.playsInline = true;
-          video.setAttribute("playsinline", "");
-          video.setAttribute("webkit-playsinline", "");
-          video.preload = "auto";
-          video.src = window.ADULT_STREAM_VIDEO;
-          phone.insertBefore(video, phone.firstChild);
-          var play = video.play();
-          if (play && play.catch) play.catch(function () {});
+        var hosts = document.querySelectorAll(".entry-slides");
+        var slides = Array.isArray(window.ADULT_STREAM_SLIDES) ? window.ADULT_STREAM_SLIDES.slice(0, 6) : [];
+        if (!hosts.length || !slides.length) return;
+        var layers = [];
+        hosts.forEach(function (host) {
+          var row = [];
+          slides.forEach(function (slide, index) {
+            var el = document.createElement("div");
+            el.className = "entry-slide" + (index === 0 ? " on" : "");
+            el.style.backgroundImage = 'url("' + slide.image + '")';
+            el.style.backgroundSize = "cover";
+            el.style.backgroundPosition = "center";
+            host.appendChild(el);
+            row.push(el);
+          });
+          layers.push(row);
+        });
+        var step = 0;
+        setInterval(function () {
+          step = (step + 1) % slides.length;
+          layers.forEach(function (row) {
+            for (var n = 0; n < row.length; n += 1) row[n].classList.toggle("on", n === step);
+          });
+        }, 2000);
+        slides.forEach(function (slide, index) {
+          var img = new Image();
+          img.onload = function () {
+            var scale = Math.max(4, Math.ceil(1400 / img.width));
+            var canvas = document.createElement("canvas");
+            canvas.width = img.width * scale;
+            canvas.height = img.height * scale;
+            var ctx = canvas.getContext("2d");
+            ctx.imageSmoothingEnabled = true;
+            ctx.imageSmoothingQuality = "high";
+            ctx.drawImage(img, 0, 0, canvas.width, canvas.height);
+            var url = 'url("' + canvas.toDataURL("image/jpeg", 0.92) + '")';
+            layers.forEach(function (row) { row[index].style.backgroundImage = url; });
+          };
+          img.src = slide.image;
         });
       }
 function setupEntry() {
