@@ -1956,10 +1956,66 @@ let timers = [];
 function esc(value) {
   return String(value ?? "").replace(/[&<>"']/g, (char) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[char]));
 }
+const mediaReady = Object.create(null);
+const mediaWait = Object.create(null);
+function prepare(key) {
+  key = String(key || "").split("?")[0];
+  if (!key || mediaReady[key] || mediaWait[key]) return mediaWait[key] || Promise.resolve(mediaReady[key] || "");
+  const raw = DATA.media[key];
+  if (!raw) return Promise.resolve("");
+  if (raw.indexOf("data:") !== 0) {
+    mediaReady[key] = raw;
+    return Promise.resolve(raw);
+  }
+  mediaWait[key] = fetch(raw).then(function (res) { return res.blob(); }).then(function (blob) {
+    const url = URL.createObjectURL(blob);
+    mediaReady[key] = url;
+    return url;
+  }).catch(function () {
+    mediaReady[key] = raw;
+    return raw;
+  });
+  return mediaWait[key];
+}
 function media(src) {
   if (!src) return "";
-  return DATA.media[String(src).split("?")[0]] || src;
+  const key = String(src).split("?")[0];
+  if (mediaReady[key]) return mediaReady[key];
+  prepare(key);
+  return "";
 }
+function applyMedia(node) {
+  const key = String(node.getAttribute("data-media") || "").split("?")[0];
+  if (!key) return;
+  const set = function (url) {
+    if (!url || !node.isConnected) return;
+    if (node.tagName === "IMG" || node.tagName === "VIDEO") {
+      if (node.src !== url) node.src = url;
+      if (node.tagName === "VIDEO") {
+        const play = node.play();
+        if (play && play.catch) play.catch(function () {});
+      }
+    } else {
+      node.style.backgroundImage = 'linear-gradient(rgba(16,16,17,.55), rgba(16,16,17,.82)), url("' + url + '")';
+    }
+  };
+  if (mediaReady[key]) set(mediaReady[key]);
+  else prepare(key).then(set);
+}
+function mountMedia(root) {
+  root.querySelectorAll("[data-media]").forEach(applyMedia);
+}
+function warmMedia() {
+  const keys = Object.keys(DATA.media);
+  let index = 0;
+  const step = function () {
+    const end = Math.min(index + 3, keys.length);
+    for (; index < end; index += 1) prepare(keys[index]);
+    if (index < keys.length) setTimeout(step, 30);
+  };
+  setTimeout(step, 0);
+}
+warmMedia();
 function meta(lang) {
   return DATA.languages.find((item) => item.id === lang) || DATA.languages[0];
 }
@@ -2015,7 +2071,7 @@ function cardHtml(video, badge) {
   const title = video.listing ? video.listing.title : video.title;
   return `<article class="vcard">
     <a class="thumb" href="${href("/video/" + video.slug)}">
-      <img src="${media(video.poster)}" alt="" loading="lazy">
+      <img data-media="${esc(video.poster)}" alt="" loading="lazy" decoding="async">
       <span class="badges">${badge ? `<span class="badge">${esc(badge)}</span>` : ""}</span>
       <span class="time">${esc(video.duration)}</span>
     </a>
@@ -2151,7 +2207,7 @@ function home() {
   const leadText = lead ? DATA.picks[state.lang][lead.slug] : null;
   const gate = state.gate;
   return `<section class="hero" aria-label="${esc(t("heroKicker"))}">
-      <video class="hero-video" autoplay muted loop playsinline src="${media("/media/hero-screen.mp4")}"></video>
+      <video class="hero-video" autoplay muted loop playsinline data-media="/media/hero-screen.mp4"></video>
       <div class="hero-shade"></div>
       <div class="hero-copy"><p class="kicker">${esc(t("heroKicker"))}</p><div class="hero-actions"><a class="btn" href="${href("/discover")}">${esc(t("start"))}</a></div></div>
     </section>
@@ -2159,7 +2215,7 @@ function home() {
     <section class="section container">${sectionHead("categories-title", t("categories"), t("categories"), copy("browseDesc"))}${categoryGrid()}</section>
     <section class="section container">${sectionHead("new-title", t("newKicker"), t("newTitle"), t("newDesc"), t("viewAll"), "/discover")}${grid(newest)}</section>
     <section class="section container">${sectionHead("picks-title", t("editKicker"), t("editTitle"), t("editDesc"))}
-      ${lead ? `<div class="picks"><a class="pick pick-lead" href="${href("/video/" + lead.slug)}"><img src="${media(lead.poster)}" alt=""><div><span class="badge">${esc(t("editTitle"))}</span><strong>${esc(leadText.title)}</strong><p>${esc(leadText.note)}</p></div></a><div class="pick-stack">${picks.slice(1).map((video) => { const text = DATA.picks[state.lang][video.slug]; return `<a class="pick" href="${href("/video/" + video.slug)}"><img src="${media(video.poster)}" alt="" loading="lazy"><div><strong>${esc(text.title)}</strong><p>${esc(text.note)}</p></div></a>`; }).join("")}</div></div>` : ""}
+      ${lead ? `<div class="picks"><a class="pick pick-lead" href="${href("/video/" + lead.slug)}"><img data-media="${esc(lead.poster)}" alt="" decoding="async"><div><span class="badge">${esc(t("editTitle"))}</span><strong>${esc(leadText.title)}</strong><p>${esc(leadText.note)}</p></div></a><div class="pick-stack">${picks.slice(1).map((video) => { const text = DATA.picks[state.lang][video.slug]; return `<a class="pick" href="${href("/video/" + video.slug)}"><img data-media="${esc(video.poster)}" alt="" loading="lazy" decoding="async"><div><strong>${esc(text.title)}</strong><p>${esc(text.note)}</p></div></a>`; }).join("")}</div></div>` : ""}
     </section>
     <section class="section container"><div class="premium-band"><div><p class="kicker">${esc(t("memberKicker"))}</p><h2>${esc(t("memberTitle"))}</h2><ul><li>${esc(t("member1"))}</li><li>${esc(t("member2"))}</li><li>${esc(t("member3"))}</li></ul></div><div class="member-card"><h3>${esc(t("memberCard"))}</h3><p class="muted">${esc(t("memberNote"))}</p><a class="btn" href="${href("/premium")}">${esc(t("memberAction"))}</a></div></div></section>
     <section class="section container">${sectionHead("rec-title", t("recKicker"), t("recTitle"), note)}${grid(recommended, t("recBadge"))}</section>
@@ -2197,8 +2253,8 @@ function categoryGrid() {
   return `<div class="cgrid">${DATA.categories.map((category) => {
     const listing = category.listing;
     const count = DATA.cards.filter((card) => card.categorySlug === category.slug).length;
-    if (!listing) return `<a class="ccard" href="${href("/category/" + category.slug)}"><img src="${media(category.image)}" alt=""><span><strong>${esc(category.name)}</strong><em>${esc(category.blurb)} · ${count}</em></span></a>`;
-    return `<article class="ccard listing"><a href="${href("/category/" + category.slug)}"><img src="${media(category.image)}" alt=""><span><strong>${esc(listing.title)}</strong><p class="names">${names(listing.names)}</p></span></a></article>`;
+    if (!listing) return `<a class="ccard" href="${href("/category/" + category.slug)}"><img data-media="${esc(category.image)}" alt="" decoding="async"><span><strong>${esc(category.name)}</strong><em>${esc(category.blurb)} · ${count}</em></span></a>`;
+    return `<article class="ccard listing"><a href="${href("/category/" + category.slug)}"><img data-media="${esc(category.image)}" alt="" decoding="async"><span><strong>${esc(listing.title)}</strong><p class="names">${names(listing.names)}</p></span></a></article>`;
   }).join("")}</div>`;
 }
 function categories() {
@@ -2211,7 +2267,7 @@ function playerHtml(poster, title, picks) {
   const modalOpen = player.round === 1 || (player.round === 2 && player.errorLeft !== null && player.errorLeft > 0);
   const number = player.errorLeft !== null && player.errorLeft > 0 ? player.errorLeft : player.round === 1 ? 5 : 1;
   return `<div class="player player-hit" data-act="player">
-    <img src="${media(poster)}" alt="">
+    <img data-media="${esc(poster)}" alt="" decoding="async">
     ${player.paused ? `<span class="player-pause"><b>${esc(t("pause"))}</b></span>` : ""}
     ${!counting && !player.paused && player.errorLeft === null && !player.failed ? `<span class="player-play" aria-hidden="true"><svg viewBox="0 0 24 24"><path d="M8 5v14l12-7L8 5Z"></path></svg></span>` : ""}
     ${counting ? `<span class="player-count">${player.left}</span>` : ""}
@@ -2247,14 +2303,14 @@ function creators() {
   return `<div class="container section">${sectionHead("creators-title", t("creators"), t("creators"), copy("creatorsLead"))}
     <div class="pgrid">${DATA.creators.map((creator) => {
       const works = DATA.cards.filter((card) => card.creatorSlug === creator.slug).length;
-      return `<a class="pcard" href="${href("/creator/" + creator.slug)}"><div class="portrait"><img src="${media(creator.portrait)}" alt=""></div><h3>${esc(creator.name)}</h3><p>${creator.verified ? esc(t("verified")) : esc(t("unverified"))}</p><p>${works} ${esc(t("works"))}</p></a>`;
+      return `<a class="pcard" href="${href("/creator/" + creator.slug)}"><div class="portrait"><img data-media="${esc(creator.portrait)}" alt="" decoding="async"></div><h3>${esc(creator.name)}</h3><p>${creator.verified ? esc(t("verified")) : esc(t("unverified"))}</p><p>${works} ${esc(t("works"))}</p></a>`;
     }).join("")}</div></div>`;
 }
 function creatorPage(slug) {
   const creator = DATA.creators.find((item) => item.slug === slug);
   if (!creator) return missing();
   const works = DATA.cards.filter((card) => card.creatorSlug === slug);
-  return `<div class="container section"><div class="creator-head"><img src="${media(creator.portrait)}" alt=""><div><p class="kicker">${esc(t("creators"))}</p><h1>${esc(creator.name)}</h1><p class="muted">${esc(creator.bio)}</p></div></div>${grid(works)}</div>`;
+  return `<div class="container section"><div class="creator-head"><img data-media="${esc(creator.portrait)}" alt="" decoding="async"><div><p class="kicker">${esc(t("creators"))}</p><h1>${esc(creator.name)}</h1><p class="muted">${esc(creator.bio)}</p></div></div>${grid(works)}</div>`;
 }
 function library() {
   const favorites = readList("adultstream.favorites").map(cardBy).filter(Boolean);
@@ -2320,7 +2376,7 @@ function ageGate() {
   const info = meta(state.lang);
   document.documentElement.lang = info.html;
   document.documentElement.dir = info.dir;
-  return `<main class="age" style="background-image:linear-gradient(rgba(16,16,17,.55), rgba(16,16,17,.82)), url(${media("/media/v2.jpg")})"><section class="age-card">
+  return `<main class="age" data-media="/media/v2.jpg"><section class="age-card">
     <p class="kicker">${esc(t("ageKicker"))}</p><h1>${esc(t("ageTitle"))}</h1>
     <form class="form" data-act="enter" style="margin-top:18px">
       <label class="checkline"><input type="checkbox" name="agree">${esc(t("ageBox"))}</label>
@@ -2415,8 +2471,15 @@ function render() {
     return;
   }
   const [main, title] = page();
+  const pathChanged = render.path !== path;
+  render.path = path;
   root.innerHTML = shell(main, title);
+  mountMedia(root);
   lockGate(path === "/" && !!(state.gate && state.gate.open));
+  if (pathChanged && !document.documentElement.classList.contains("gate-lock")) {
+    document.documentElement.style.scrollBehavior = "auto";
+    window.scrollTo(0, 0);
+  }
   if (path === "/") armGate();
   if (path.startsWith("/video/") || path.startsWith("/category/")) armPlayer();
   const header = document.querySelector(".header");
