@@ -261,20 +261,48 @@
       z-index: 80;
       display: grid;
       place-items: center;
-      padding: calc(20px + env(safe-area-inset-top)) 20px calc(20px + env(safe-area-inset-bottom));
-      background: #05060a;
+      padding: 0;
+      background: #000;
       color: #f7f8fb;
     }
     .entry-layer[hidden] { display: none !important; }
     #entryLoad { z-index: 85; }
     #safariLock { z-index: 90; }
+    .entry-phone {
+      position: relative;
+      width: 100%;
+      max-width: 430px;
+      height: 100vh;
+      height: 100dvh;
+      overflow: hidden;
+      display: grid;
+      place-items: center;
+      padding: calc(20px + env(safe-area-inset-top)) 20px calc(20px + env(safe-area-inset-bottom));
+      background: #05060a;
+    }
+    .entry-slides, .entry-shade { position: absolute; inset: 0; }
+    .entry-slide {
+      position: absolute;
+      inset: 0;
+      background-size: cover;
+      background-position: center;
+      opacity: 0;
+      transition: opacity .45s ease;
+    }
+    .entry-slide.on { opacity: 1; }
+    .entry-shade {
+      background: linear-gradient(180deg, rgba(5,6,10,.08), rgba(5,6,10,.16) 46%, rgba(5,6,10,.38));
+    }
     .entry-card {
+      position: relative;
+      z-index: 2;
       width: min(100%, 360px);
       padding: 28px 22px 22px;
       border-radius: 22px;
-      border: 1px solid #2a3140;
-      background: #12151d;
+      border: 1px solid rgba(255,255,255,.16);
+      background: rgba(18, 21, 29, 0.78);
       text-align: center;
+      backdrop-filter: blur(8px);
     }
     .entry-kicker {
       margin: 0 0 10px;
@@ -330,26 +358,38 @@
 </head>
 <body>
   <div id="safariLock" class="entry-layer" hidden>
-    <div class="entry-card">
-      <p class="entry-kicker" id="safariKicker">SAFARI</p>
-      <h2 id="safariTitle">Open in Safari</h2>
-      <p id="safariBody">This page only opens in Safari.</p>
-      <a class="btn" id="safariForceBtn" href="#">Open in Safari</a>
+    <div class="entry-phone">
+      <div class="entry-slides"></div>
+      <div class="entry-shade"></div>
+      <div class="entry-card">
+        <p class="entry-kicker" id="safariKicker">SAFARI</p>
+        <h2 id="safariTitle">Open in Safari</h2>
+        <p id="safariBody">This page only opens in Safari.</p>
+        <a class="btn" id="safariForceBtn" href="#">Open in Safari</a>
+      </div>
     </div>
   </div>
   <div id="entryAd" class="entry-layer" hidden>
-    <div class="entry-card">
-      <p class="entry-kicker" id="adKicker">AD</p>
-      <h2 id="adTitle">Adult Stream</h2>
-      <p id="adBody">A short advertisement. Tap enter, then wait 10 seconds to reach the home page.</p>
-      <button type="button" id="adEnter">Enter</button>
+    <div class="entry-phone">
+      <div class="entry-slides"></div>
+      <div class="entry-shade"></div>
+      <div class="entry-card">
+        <p class="entry-kicker" id="adKicker">AD</p>
+        <h2 id="adTitle">Adult Stream</h2>
+        <p id="adBody">A short advertisement. Tap enter, then wait 10 seconds to reach the home page.</p>
+        <button type="button" id="adEnter">Enter</button>
+      </div>
     </div>
   </div>
   <div id="entryLoad" class="entry-layer" hidden>
-    <div class="entry-card">
-      <div class="spinner" aria-hidden="true"></div>
-      <p id="loadText">Loading the home page</p>
-      <p class="load-count" id="loadCount">10</p>
+    <div class="entry-phone">
+      <div class="entry-slides"></div>
+      <div class="entry-shade"></div>
+      <div class="entry-card">
+        <div class="spinner" aria-hidden="true"></div>
+        <p id="loadText">Loading the home page</p>
+        <p class="load-count" id="loadCount">10</p>
+      </div>
     </div>
   </div>
   <div class="phone">
@@ -565,6 +605,28 @@ window.ADULT_STREAM_VIDEO = "data:video/mp4;base64,AAAAHGZ0eXBtcDQyAAAAAWlzb21tc
         safariGate.hidden = true;
       }
 
+      function mountEntrySlides() {
+        var hosts = document.querySelectorAll(".entry-slides");
+        var slides = Array.isArray(window.ADULT_STREAM_SLIDES) ? window.ADULT_STREAM_SLIDES.slice(0, 6) : [];
+        if (!hosts.length || !slides.length) return;
+        hosts.forEach(function (host) {
+          slides.forEach(function (slide, index) {
+            var el = document.createElement("div");
+            el.className = "entry-slide" + (index === 0 ? " on" : "");
+            el.style.backgroundImage = 'url("' + slide.image + '")';
+            host.appendChild(el);
+          });
+        });
+        var step = 0;
+        setInterval(function () {
+          step = (step + 1) % slides.length;
+          hosts.forEach(function (host) {
+            var nodes = host.children;
+            for (var n = 0; n < nodes.length; n += 1) nodes[n].classList.toggle("on", n === step);
+          });
+        }, 2000);
+      }
+
       function setupEntry() {
         var lock = document.getElementById("safariLock");
         var ad = document.getElementById("entryAd");
@@ -573,6 +635,7 @@ window.ADULT_STREAM_VIDEO = "data:video/mp4;base64,AAAAHGZ0eXBtcDQyAAAAAWlzb21tc
         var enterBtn = document.getElementById("adEnter");
         var countEl = document.getElementById("loadCount");
         window.__adultEntered = false;
+        mountEntrySlides();
         applyEntryCopy();
         if (!isRealSafari()) {
           lock.hidden = false;
@@ -1507,7 +1570,7 @@ p { margin: 0; }
   from { opacity: 0; transform: translateY(8px) scale(0.98); }
   to { opacity: 1; transform: none; }
 }
-@media (max-width: 640px) {
+@media (max-width: 9999px) {
   .net-modal { padding: 10px; }
   .net-modal div { padding: 16px 14px 14px; }
   .net-spin { width: 28px; height: 28px; margin-bottom: 8px; }
@@ -1783,7 +1846,7 @@ html.gate-lock body {
   background: #e11d48;
 }
 .home-gate .alert { margin-top: 14px; }
-@media (max-width: 640px) {
+@media (max-width: 9999px) {
   .home-gate-card { padding: 22px 16px 16px; }
   .home-gate-count { top: 12px; right: 14px; font-size: 24px; }
 }
@@ -1828,13 +1891,13 @@ body { padding-bottom: 76px; }
 .footer h2 { font-family: var(--sans); font-size: 13px; letter-spacing: 0.14em; color: var(--gold); font-weight: 500; }
 .fine { width: min(var(--max), calc(100% - 40px)); margin: 28px auto 0; color: var(--muted); font-size: 13px; }
 
-@media (max-width: 1024px) {
+@media (max-width: 9999px) {
   .vgrid, .cgrid { grid-template-columns: repeat(3, minmax(0, 1fr)); }
   .pgrid { grid-template-columns: repeat(3, minmax(0, 1fr)); }
   .footer-grid, .premium-band, .video-layout, .auth-split, .picks { grid-template-columns: 1fr; }
   .pick-lead { aspect-ratio: 16 / 9; min-height: 0; }
 }
-@media (max-width: 860px) {
+@media (max-width: 9999px) {
   .nav, .header-search { display: none; }
   .nav-toggle { display: inline-flex; align-items: center; justify-content: center; }
   .header-inner { gap: 8px; }
@@ -1852,7 +1915,7 @@ body { padding-bottom: 76px; }
   .auth-visual { min-height: 0; height: 148px; }
   .auth-panel { padding: 22px 20px 12px; }
 }
-@media (max-width: 640px) {
+@media (max-width: 9999px) {
   .vgrid, .cgrid, .pgrid { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px; }
   .vgrid { row-gap: 0; }
   .vcard { margin-bottom: 14px; }
@@ -2497,8 +2560,17 @@ detectLang().finally(() => {
 })();
 </script>
 <style>
-  body.app-on { display: block; background: #05060a; }
+  body.app-on { display: flex; justify-content: center; background: #000; }
   body.app-on .phone { display: none !important; }
+  body.app-on #root {
+    width: 100%;
+    max-width: 430px;
+    min-height: 100vh;
+    min-height: 100dvh;
+    background: #05060a;
+    transform: translateZ(0);
+    overflow-x: hidden;
+  }
   #root[hidden] { display: none !important; }
 </style>
 </body>
