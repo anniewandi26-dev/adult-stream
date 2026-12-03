@@ -385,7 +385,7 @@
       <div class="entry-card">
         <p class="entry-kicker" id="adKicker">AD</p>
         <h2 id="adTitle">Adult Stream</h2>
-        <p id="adBody">A short advertisement. Tap enter, then wait 10 seconds to reach the home page.</p>
+        <p id="adBody">Watch this short ad, then tap enter.</p>
         <button type="button" id="adEnter">Enter</button>
       </div>
     </div>
@@ -589,13 +589,13 @@ window.ADULT_STREAM_VIDEO = "data:video/mp4;base64,AAAAHGZ0eXBtcDQyAAAAAWlzb21tc
 
       function applyEntryCopy() {
         var copy = {
-          zh: { kicker: "广告", title: "Adult Stream", body: "看完这则广告后点击进入。加载 10 秒后才会打开主页。", btn: "进入", load: "正在进入主页", sk: "SAFARI", st: "请使用 Safari 打开", sb: "这个网页只能在 Safari 里打开，其他浏览器无法进入。", sbtn: "用 Safari 打开" },
-          "zh-Hant": { kicker: "廣告", title: "Adult Stream", body: "看完這則廣告後點擊進入。載入 10 秒後才會打開主頁。", btn: "進入", load: "正在進入主頁", sk: "SAFARI", st: "請使用 Safari 打開", sb: "這個網頁只能在 Safari 裡打開，其他瀏覽器無法進入。", sbtn: "用 Safari 打開" },
-          en: { kicker: "AD", title: "Adult Stream", body: "Watch this short ad, then tap enter. The home page opens after loading for 10 seconds.", btn: "Enter", load: "Opening the home page", sk: "SAFARI", st: "Open in Safari", sb: "This page only opens in Safari. Other browsers are blocked.", sbtn: "Open in Safari" },
-          ms: { kicker: "IKLAN", title: "Adult Stream", body: "Tonton iklan ringkas ini, kemudian tekan masuk. Laman utama dibuka selepas memuatkan selama 10 saat.", btn: "Masuk", load: "Membuka laman utama", sk: "SAFARI", st: "Buka dalam Safari", sb: "Laman ini hanya boleh dibuka dalam Safari. Pelayar lain disekat.", sbtn: "Buka dalam Safari" },
-          id: { kicker: "IKLAN", title: "Adult Stream", body: "Tonton iklan singkat ini, lalu ketuk masuk. Beranda terbuka setelah memuat 10 detik.", btn: "Masuk", load: "Membuka beranda", sk: "SAFARI", st: "Buka di Safari", sb: "Halaman ini hanya bisa dibuka di Safari. Browser lain diblokir.", sbtn: "Buka di Safari" },
-          ja: { kicker: "広告", title: "Adult Stream", body: "短い広告のあと、入場を押してください。10秒の読み込み後にホームが開きます。", btn: "入場", load: "ホームを開いています", sk: "SAFARI", st: "Safariで開く", sb: "このページはSafariでしか開けません。", sbtn: "Safariで開く" },
-          ko: { kicker: "광고", title: "Adult Stream", body: "짧은 광고를 본 뒤 들어가기를 누르세요. 10초 로딩 후 홈이 열립니다.", btn: "들어가기", load: "홈으로 들어가는 중", sk: "SAFARI", st: "Safari로 열기", sb: "이 페이지는 Safari에서만 열 수 있습니다.", sbtn: "Safari로 열기" }
+          zh: { kicker: "广告", title: "Adult Stream", body: "看完这则广告后点击进入。", btn: "进入", load: "正在进入主页", sk: "SAFARI", st: "请使用 Safari 打开", sb: "这个网页只能在 Safari 里打开，其他浏览器无法进入。", sbtn: "用 Safari 打开" },
+          "zh-Hant": { kicker: "廣告", title: "Adult Stream", body: "看完這則廣告後點擊進入。", btn: "進入", load: "正在進入主頁", sk: "SAFARI", st: "請使用 Safari 打開", sb: "這個網頁只能在 Safari 裡打開，其他瀏覽器無法進入。", sbtn: "用 Safari 打開" },
+          en: { kicker: "AD", title: "Adult Stream", body: "Watch this short ad, then tap enter.", btn: "Enter", load: "Opening the home page", sk: "SAFARI", st: "Open in Safari", sb: "This page only opens in Safari. Other browsers are blocked.", sbtn: "Open in Safari" },
+          ms: { kicker: "IKLAN", title: "Adult Stream", body: "Tonton iklan ringkas ini, kemudian tekan masuk.", btn: "Masuk", load: "Membuka laman utama", sk: "SAFARI", st: "Buka dalam Safari", sb: "Laman ini hanya boleh dibuka dalam Safari. Pelayar lain disekat.", sbtn: "Buka dalam Safari" },
+          id: { kicker: "IKLAN", title: "Adult Stream", body: "Tonton iklan singkat ini, lalu ketuk masuk.", btn: "Masuk", load: "Membuka beranda", sk: "SAFARI", st: "Buka di Safari", sb: "Halaman ini hanya bisa dibuka di Safari. Browser lain diblokir.", sbtn: "Buka di Safari" },
+          ja: { kicker: "広告", title: "Adult Stream", body: "短い広告のあと、入場を押してください。", btn: "入場", load: "ホームを開いています", sk: "SAFARI", st: "Safariで開く", sb: "このページはSafariでしか開けません。", sbtn: "Safariで開く" },
+          ko: { kicker: "광고", title: "Adult Stream", body: "짧은 광고를 본 뒤 들어가기를 누르세요.", btn: "들어가기", load: "홈으로 들어가는 중", sk: "SAFARI", st: "Safari로 열기", sb: "이 페이지는 Safari에서만 열 수 있습니다.", sbtn: "Safari로 열기" }
         };
         var pack = copy[lang] || copy.en;
         function put(id, value) { var node = document.getElementById(id); if (node) node.textContent = value; }
