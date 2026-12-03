@@ -2583,8 +2583,13 @@ detectLang().finally(() => {
     min-height: 100vh;
     min-height: 100dvh;
     background: #05060a;
-    transform: translateZ(0);
-    overflow-x: hidden;
+  }
+  body.app-on .header,
+  body.app-on .dock {
+    width: min(100%, 430px);
+    left: 50%;
+    right: auto;
+    transform: translateX(-50%);
   }
   #root[hidden] { display: none !important; }
 </style>
