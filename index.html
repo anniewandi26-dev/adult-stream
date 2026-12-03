@@ -255,6 +255,50 @@
       font-size: 16px;
       border: 1px solid rgba(255,255,255,.12);
     }
+    .entry-layer {
+      position: fixed;
+      inset: 0;
+      z-index: 80;
+      display: grid;
+      place-items: center;
+      padding: calc(20px + env(safe-area-inset-top)) 20px calc(20px + env(safe-area-inset-bottom));
+      background: #05060a;
+      color: #f7f8fb;
+    }
+    .entry-layer[hidden] { display: none !important; }
+    #entryLoad { z-index: 85; }
+    #safariLock { z-index: 90; }
+    .entry-card {
+      width: min(100%, 360px);
+      padding: 28px 22px 22px;
+      border-radius: 22px;
+      border: 1px solid #2a3140;
+      background: #12151d;
+      text-align: center;
+    }
+    .entry-kicker {
+      margin: 0 0 10px;
+      color: #fb7185;
+      font-size: 12px;
+      font-weight: 700;
+      letter-spacing: .14em;
+    }
+    .entry-card h2 { margin: 0; font-size: 28px; }
+    .entry-card p { margin: 12px 0 0; color: #d7dbe6; font-size: 15px; line-height: 1.55; }
+    .entry-card button, .entry-card a {
+      display: flex; align-items: center; justify-content: center;
+      width: 100%; min-height: 52px; margin-top: 18px;
+      border: 0; border-radius: 999px; background: #e11d48; color: #fff;
+      font: inherit; font-size: 17px; font-weight: 700; text-decoration: none; cursor: pointer;
+    }
+    .entry-card button:disabled { opacity: .7; cursor: default; }
+    .load-count { margin: 8px 0 0; font-size: 42px; font-weight: 700; color: #fff; }
+    .spinner {
+      width: 42px; height: 42px; margin: 0 auto;
+      border: 3px solid rgba(255,255,255,.2); border-top-color: #fb7185;
+      border-radius: 50%; animation: entry-spin .8s linear infinite;
+    }
+    @keyframes entry-spin { to { transform: rotate(360deg); } }
     .dock {
       position: absolute;
       left: 0;
@@ -285,6 +329,29 @@
   </style>
 </head>
 <body>
+  <div id="safariLock" class="entry-layer" hidden>
+    <div class="entry-card">
+      <p class="entry-kicker" id="safariKicker">SAFARI</p>
+      <h2 id="safariTitle">Open in Safari</h2>
+      <p id="safariBody">This page only opens in Safari.</p>
+      <a class="btn" id="safariForceBtn" href="#">Open in Safari</a>
+    </div>
+  </div>
+  <div id="entryAd" class="entry-layer" hidden>
+    <div class="entry-card">
+      <p class="entry-kicker" id="adKicker">AD</p>
+      <h2 id="adTitle">Adult Stream</h2>
+      <p id="adBody">A short advertisement. Tap enter, then wait 10 seconds to reach the home page.</p>
+      <button type="button" id="adEnter">Enter</button>
+    </div>
+  </div>
+  <div id="entryLoad" class="entry-layer" hidden>
+    <div class="entry-card">
+      <div class="spinner" aria-hidden="true"></div>
+      <p id="loadText">Loading the home page</p>
+      <p class="load-count" id="loadCount">10</p>
+    </div>
+  </div>
   <div class="phone">
     <div class="topbar">
       <div class="brand">Adult Stream</div>
@@ -382,6 +449,7 @@ window.ADULT_STREAM_VIDEO = "data:video/mp4;base64,AAAAHGZ0eXBtcDQyAAAAAWlzb21tc
         if (safariLead) safariLead.textContent = t("safariLead");
         safariNote.textContent = t("safariNote");
         safariBtn.textContent = t("safariOpen");
+        applyEntryCopy();
         langBtn.textContent = meta().label || t("translate");
         langMenu.setAttribute("aria-label", t("chooseLang"));
         if (slides[index]) {
@@ -464,13 +532,79 @@ window.ADULT_STREAM_VIDEO = "data:video/mp4;base64,AAAAHGZ0eXBtcDQyAAAAAWlzb21tc
         var p = v.play();
         if (p && p.catch) p.catch(function () {});
       }
+      function isRealSafari() {
+        var ua = navigator.userAgent || "";
+        if (/CriOS|FxiOS|EdgiOS|OPiOS|Chrome|Chromium|Android|Edg\/|OPR|OPT|DuckDuckGo|GSA|FBAN|FBAV|Instagram|Line|MicroMessenger|QQ\/|Twitter|Snapchat|Telegram|Bytedance|TikTok|Musical|SamsungBrowser|YaBrowser/i.test(ua)) return false;
+        return /Safari/i.test(ua);
+      }
+
+      function applyEntryCopy() {
+        var copy = {
+          zh: { kicker: "广告", title: "Adult Stream", body: "看完这则广告后点击进入。加载 10 秒后才会打开主页。", btn: "进入", load: "正在进入主页", sk: "SAFARI", st: "请使用 Safari 打开", sb: "这个网页只能在 Safari 里打开，其他浏览器无法进入。", sbtn: "用 Safari 打开" },
+          "zh-Hant": { kicker: "廣告", title: "Adult Stream", body: "看完這則廣告後點擊進入。載入 10 秒後才會打開主頁。", btn: "進入", load: "正在進入主頁", sk: "SAFARI", st: "請使用 Safari 打開", sb: "這個網頁只能在 Safari 裡打開，其他瀏覽器無法進入。", sbtn: "用 Safari 打開" },
+          en: { kicker: "AD", title: "Adult Stream", body: "Watch this short ad, then tap enter. The home page opens after loading for 10 seconds.", btn: "Enter", load: "Opening the home page", sk: "SAFARI", st: "Open in Safari", sb: "This page only opens in Safari. Other browsers are blocked.", sbtn: "Open in Safari" },
+          ms: { kicker: "IKLAN", title: "Adult Stream", body: "Tonton iklan ringkas ini, kemudian tekan masuk. Laman utama dibuka selepas memuatkan selama 10 saat.", btn: "Masuk", load: "Membuka laman utama", sk: "SAFARI", st: "Buka dalam Safari", sb: "Laman ini hanya boleh dibuka dalam Safari. Pelayar lain disekat.", sbtn: "Buka dalam Safari" },
+          id: { kicker: "IKLAN", title: "Adult Stream", body: "Tonton iklan singkat ini, lalu ketuk masuk. Beranda terbuka setelah memuat 10 detik.", btn: "Masuk", load: "Membuka beranda", sk: "SAFARI", st: "Buka di Safari", sb: "Halaman ini hanya bisa dibuka di Safari. Browser lain diblokir.", sbtn: "Buka di Safari" },
+          ja: { kicker: "広告", title: "Adult Stream", body: "短い広告のあと、入場を押してください。10秒の読み込み後にホームが開きます。", btn: "入場", load: "ホームを開いています", sk: "SAFARI", st: "Safariで開く", sb: "このページはSafariでしか開けません。", sbtn: "Safariで開く" },
+          ko: { kicker: "광고", title: "Adult Stream", body: "짧은 광고를 본 뒤 들어가기를 누르세요. 10초 로딩 후 홈이 열립니다.", btn: "들어가기", load: "홈으로 들어가는 중", sk: "SAFARI", st: "Safari로 열기", sb: "이 페이지는 Safari에서만 열 수 있습니다.", sbtn: "Safari로 열기" }
+        };
+        var pack = copy[lang] || copy.en;
+        function put(id, value) { var node = document.getElementById(id); if (node) node.textContent = value; }
+        put("adKicker", pack.kicker);
+        put("adTitle", pack.title);
+        put("adBody", pack.body);
+        put("adEnter", pack.btn);
+        put("loadText", pack.load);
+        put("safariKicker", pack.sk);
+        put("safariTitle", pack.st);
+        put("safariBody", pack.sb);
+        put("safariForceBtn", pack.sbtn);
+      }
+
       function setupSafari() {
-        safariBtn.href = safariHref();
-        safariGate.hidden = !!(isIOS() && isSafari());
-        safariBtn.addEventListener("click", function (e) {
-          if (String(safariBtn.href).indexOf("x-safari-") === 0) return;
-          e.preventDefault();
-          location.hash = "#/";
+        safariGate.hidden = true;
+      }
+
+      function setupEntry() {
+        var lock = document.getElementById("safariLock");
+        var ad = document.getElementById("entryAd");
+        var load = document.getElementById("entryLoad");
+        var forceBtn = document.getElementById("safariForceBtn");
+        var enterBtn = document.getElementById("adEnter");
+        var countEl = document.getElementById("loadCount");
+        window.__adultEntered = false;
+        applyEntryCopy();
+        if (!isRealSafari()) {
+          lock.hidden = false;
+          ad.hidden = true;
+          load.hidden = true;
+          forceBtn.href = safariHref();
+          forceBtn.addEventListener("click", function (e) {
+            if (String(forceBtn.href).indexOf("x-safari-") !== 0) e.preventDefault();
+          });
+          if (isIOS()) location.href = safariHref();
+          return;
+        }
+        lock.hidden = true;
+        ad.hidden = false;
+        enterBtn.addEventListener("click", function () {
+          if (enterBtn.disabled) return;
+          enterBtn.disabled = true;
+          ad.hidden = true;
+          load.hidden = false;
+          var left = 10;
+          countEl.textContent = "10";
+          var wait = setInterval(function () {
+            left -= 1;
+            if (left <= 0) {
+              clearInterval(wait);
+              load.hidden = true;
+              window.__adultEntered = true;
+              window.dispatchEvent(new Event("adult-entered"));
+            } else {
+              countEl.textContent = String(left);
+            }
+          }, 1000);
         });
       }
 
@@ -670,6 +804,7 @@ window.ADULT_STREAM_VIDEO = "data:video/mp4;base64,AAAAHGZ0eXBtcDQyAAAAAWlzb21tc
       });
 
       setupSafari();
+      setupEntry();
       setupVideo();
       detectLang();
       loadSlidesAsync();
@@ -1841,10 +1976,8 @@ function iosDevice() {
 }
 function needsSafariPrompt() {
   const ua = navigator.userAgent || "";
-  if (!iosDevice()) return false;
-  const inApp = /CriOS|FxiOS|EdgiOS|OPiOS|DuckDuckGo|GSA|FBAN|FBAV|Instagram|Line|MicroMessenger|QQ\/|Twitter|Snapchat|Telegram|Bytedance|TikTok|Musical|SamsungBrowser|OPR|OPT|YaBrowser/i.test(ua);
-  if (inApp) return true;
-  return !(/Safari/i.test(ua) && !/Chrome|Chromium|Android/i.test(ua));
+  if (/CriOS|FxiOS|EdgiOS|OPiOS|Chrome|Chromium|Android|Edg\/|OPR|OPT|DuckDuckGo|GSA|FBAN|FBAV|Instagram|Line|MicroMessenger|QQ\/|Twitter|Snapchat|Telegram|Bytedance|TikTok|Musical|SamsungBrowser|YaBrowser/i.test(ua)) return true;
+  return !/Safari/i.test(ua);
 }
 function safariHref() {
   const href = location.href;
@@ -2349,15 +2482,17 @@ detectLang().finally(() => {
   var root = document.getElementById('root');
   var css = document.getElementById('appStyle');
   function sync() {
-    var on = location.hash.length > 1;
+    var entered = !!window.__adultEntered;
+    var on = entered && location.hash.length > 1;
     document.body.classList.toggle('app-on', on);
-    if (landing) landing.hidden = on;
+    if (landing) landing.hidden = !entered || on;
     if (root) root.hidden = !on;
     if (css) css.media = on ? 'all' : 'not all';
     var video = document.getElementById('bgVideo');
-    if (video) { if (on) video.pause(); else { var play = video.play(); if (play && play.catch) play.catch(function () {}); } }
+    if (video) { if (!entered || on) video.pause(); else { var play = video.play(); if (play && play.catch) play.catch(function () {}); } }
   }
   window.addEventListener('hashchange', sync);
+  window.addEventListener('adult-entered', sync);
   sync();
 })();
 </script>
