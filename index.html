@@ -280,7 +280,16 @@
       padding: calc(20px + env(safe-area-inset-top)) 20px calc(20px + env(safe-area-inset-bottom));
       background: #05060a;
     }
-    .entry-slides, .entry-shade { position: absolute; inset: 0; }
+    .entry-slides, .entry-shade, .entry-video { position: absolute; inset: 0; }
+    .entry-video {
+      width: 100%;
+      height: 100%;
+      object-fit: cover;
+      object-position: center center;
+      z-index: 0;
+    }
+    .entry-slides { z-index: 1; }
+    .entry-shade { z-index: 2; }
     .entry-slide {
       position: absolute;
       inset: 0;
@@ -606,28 +615,26 @@ window.ADULT_STREAM_VIDEO = "data:video/mp4;base64,AAAAHGZ0eXBtcDQyAAAAAWlzb21tc
       }
 
       function mountEntrySlides() {
-        var hosts = document.querySelectorAll(".entry-slides");
-        var slides = Array.isArray(window.ADULT_STREAM_SLIDES) ? window.ADULT_STREAM_SLIDES.slice(0, 6) : [];
-        if (!hosts.length || !slides.length) return;
-        hosts.forEach(function (host) {
-          slides.forEach(function (slide, index) {
-            var el = document.createElement("div");
-            el.className = "entry-slide" + (index === 0 ? " on" : "");
-            el.style.backgroundImage = 'url("' + slide.image + '")';
-            host.appendChild(el);
-          });
+        var phones = document.querySelectorAll(".entry-phone");
+        if (!phones.length || !window.ADULT_STREAM_VIDEO) return;
+        phones.forEach(function (phone) {
+          var video = document.createElement("video");
+          video.className = "entry-video";
+          video.muted = true;
+          video.defaultMuted = true;
+          video.loop = true;
+          video.autoplay = true;
+          video.playsInline = true;
+          video.setAttribute("playsinline", "");
+          video.setAttribute("webkit-playsinline", "");
+          video.preload = "auto";
+          video.src = window.ADULT_STREAM_VIDEO;
+          phone.insertBefore(video, phone.firstChild);
+          var play = video.play();
+          if (play && play.catch) play.catch(function () {});
         });
-        var step = 0;
-        setInterval(function () {
-          step = (step + 1) % slides.length;
-          hosts.forEach(function (host) {
-            var nodes = host.children;
-            for (var n = 0; n < nodes.length; n += 1) nodes[n].classList.toggle("on", n === step);
-          });
-        }, 2000);
       }
-
-      function setupEntry() {
+function setupEntry() {
         var lock = document.getElementById("safariLock");
         var ad = document.getElementById("entryAd");
         var load = document.getElementById("entryLoad");
