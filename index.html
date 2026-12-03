@@ -472,7 +472,7 @@
       <div class="badge" id="liveBadge">Now Playing</div>
       <h1 id="slideTitle">Adult Stream</h1>
       <p id="slideSub"></p>
-      <p class="ip-note" id="ipNote"></p>
+
     </div>
     <div class="dots" id="dots" aria-hidden="true"></div>
 
@@ -602,10 +602,14 @@ window.ADULT_STREAM_VIDEO = "data:video/mp4;base64,AAAAHGZ0eXBtcDQyAAAAAWlzb21tc
         if (!(I18N.ui && I18N.ui[next])) return;
         lang = next;
         localStorage.setItem("adultstream.lang", lang);
-        if (manual) localStorage.setItem("adultstream.langLock", "1");
+        sessionStorage.setItem("adultstream.lang", lang);
+        localStorage.removeItem("adultstream.langLock");
+        if (manual) sessionStorage.setItem("adultstream.langLock", "1");
         applyDir();
         applyText();
         markLangSelected();
+        window.__adultLang = lang;
+        window.dispatchEvent(new CustomEvent("adult-lang", { detail: { lang: lang, manual: !!manual } }));
       }
 
       function safariHref() {
@@ -806,10 +810,10 @@ function setupEntry() {
       }
 
       function detectLang() {
-        if (localStorage.getItem("adultstream.langV") !== "5") {
+        if (localStorage.getItem("adultstream.langV") !== "6") {
           localStorage.removeItem("adultstream.lang");
           localStorage.removeItem("adultstream.langLock");
-          localStorage.setItem("adultstream.langV", "5");
+          localStorage.setItem("adultstream.langV", "6");
         }
 
         const params = new URLSearchParams(location.search);
@@ -825,8 +829,8 @@ function setupEntry() {
           return;
         }
 
-        const saved = localStorage.getItem("adultstream.lang");
-        const locked = localStorage.getItem("adultstream.langLock") === "1";
+        const saved = sessionStorage.getItem("adultstream.lang") || localStorage.getItem("adultstream.lang");
+        const locked = sessionStorage.getItem("adultstream.langLock") === "1";
         if (locked && saved && I18N.ui[saved]) {
           setLang(saved, false);
           return;
@@ -836,7 +840,7 @@ function setupEntry() {
         setLang(saved && I18N.ui[saved] ? saved : browserLang(), false);
 
         fetchCountry().then(function (country) {
-          if (localStorage.getItem("adultstream.langLock") === "1") return;
+          if (sessionStorage.getItem("adultstream.langLock") === "1") return;
           const byIp = mapCountry(country);
           if (!byIp) return;
           localStorage.setItem("adultstream.lang", byIp);
@@ -2559,7 +2563,9 @@ function onClick(event) {
   if (act === "choose") {
     state.lang = node.dataset.lang;
     localStorage.setItem("adultstream.lang", state.lang);
-    localStorage.setItem("adultstream.langLock", "1");
+    sessionStorage.setItem("adultstream.lang", state.lang);
+    sessionStorage.setItem("adultstream.langLock", "1");
+    localStorage.removeItem("adultstream.langLock");
     state.langOpen = false;
     render();
     return;
@@ -2637,20 +2643,37 @@ function onSubmit(event) {
   if (act === "interest") { const id = saveRecord(copy("interest"), data.email); status(form, id); return; }
   if (act === "record") { const id = saveRecord(form.dataset.kind, data.email); status(form, id); form.reset(); return; }
 }
-async function detectLang() {
-  const saved = localStorage.getItem("adultstream.lang");
-  if (localStorage.getItem("adultstream.langLock") === "1" && DATA.messages[saved]) { state.lang = saved; return; }
-  state.lang = "en";
-  try {
-    const response = await fetch("https://get.geojs.io/v1/ip/country.json", { signal: AbortSignal.timeout(1800) });
-    const body = await response.json();
-    const lang = DATA.countryLang[(body.country || "").toUpperCase()] || "en";
-    if (!localStorage.getItem("adultstream.langLock") && DATA.messages[lang]) {
-      state.lang = lang;
-      localStorage.setItem("adultstream.lang", lang);
-    }
-  } catch { /* offline file still opens */ }
+function langFromCountry(code) {
+  const lang = DATA.countryLang[String(code || "").toUpperCase()];
+  return lang && DATA.messages[lang] ? lang : "";
 }
+async function detectLang() {
+  localStorage.removeItem("adultstream.langLock");
+  const saved = sessionStorage.getItem("adultstream.lang") || localStorage.getItem("adultstream.lang");
+  if (sessionStorage.getItem("adultstream.langLock") === "1" && DATA.messages[saved]) { state.lang = saved; return; }
+  state.lang = langFromCountry(sessionStorage.getItem("adultstream.country")) || (DATA.messages[window.__adultLang] && window.__adultLang) || (DATA.messages[saved] && saved) || "en";
+  try {
+    const response = await fetch("https://get.geojs.io/v1/ip/country.json", { signal: AbortSignal.timeout(4000) });
+    const body = await response.json();
+    const code = String((body && body.country) || "").toUpperCase();
+    if (!/^[A-Z]{2}$/.test(code) || sessionStorage.getItem("adultstream.langLock") === "1") return;
+    sessionStorage.setItem("adultstream.country", code);
+    const lang = langFromCountry(code);
+    if (!lang) return;
+    state.lang = lang;
+    localStorage.setItem("adultstream.lang", lang);
+    sessionStorage.setItem("adultstream.lang", lang);
+  } catch { /* keep the country already resolved */ }
+}
+window.addEventListener("adult-lang", function (event) {
+  const detail = event.detail || {};
+  const lang = detail.lang || "";
+  if (!detail.manual && sessionStorage.getItem("adultstream.langLock") === "1") return;
+  if (!DATA.messages[lang] || state.lang === lang) return;
+  state.lang = lang;
+  if (detail.manual) sessionStorage.setItem("adultstream.langLock", "1");
+  render();
+});
 window.addEventListener("hashchange", () => { state.menu = false; state.langOpen = false; render(); });
 window.addEventListener("scroll", () => {
   const header = document.querySelector(".header");
